@@ -86,38 +86,58 @@ export function LiveSaltaMap({
 
     layer.clearLayers();
 
-    const allCoords = line.stops.map((s) => s.coords);
     const targetStop = line.stops[targetStopIndex] ?? line.stops[0];
 
-    // Full route dotted line
-    L.polyline(allCoords, {
+    // Recorrido completo real de la línea
+    L.polyline(line.path, {
       color: '#2563EB',
       weight: 4,
-      opacity: 0.4,
-      dashArray: '6 8',
+      opacity: 0.35,
     }).addTo(layer);
 
-    // Approaching solid blue segment from bus to "Tu parada"
-    const approachingCoords: [number, number][] = [busState.coords];
-    const startIdx = Math.min(busState.lastPassedStopIndex + 1, targetStopIndex);
-    for (let i = startIdx; i <= targetStopIndex; i++) {
-      approachingCoords.push(line.stops[i].coords);
+    // Sin GPS disponible: no dibujamos un colectivo inventado
+    const hideBus = busState.source !== 'live' && Boolean(busState.notice);
+
+    // Tramo que le falta recorrer al colectivo hasta "Tu parada"
+    let approachingCoords: [number, number][] = busState.approachPath ?? [];
+    if (approachingCoords.length < 2) {
+      approachingCoords = [busState.coords];
+      const startIdx = Math.min(busState.lastPassedStopIndex + 1, targetStopIndex);
+      for (let i = startIdx; i <= targetStopIndex; i++) {
+        approachingCoords.push(line.stops[i].coords);
+      }
     }
-    if (approachingCoords.length >= 2) {
+    if (!hideBus && approachingCoords.length >= 2) {
       L.polyline(approachingCoords, {
         color: '#2563EB',
         weight: 6,
         opacity: 0.95,
         lineCap: 'round',
         lineJoin: 'round',
+        dashArray: busState.source === 'live' ? undefined : '2 10',
       }).addTo(layer);
     }
+
+    // Otros colectivos de la línea con GPS
+    (busState.otherBuses ?? []).forEach((other) => {
+      L.marker(other.coords, {
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="saeta-other-bus" aria-label="Coche ${other.unitNumber}">${other.unitNumber}</div>`,
+          iconSize: [26, 26],
+          iconAnchor: [13, 13],
+        }),
+        zIndexOffset: 100,
+      })
+        .bindTooltip(`Coche ${other.unitNumber}`, { direction: 'top' })
+        .addTo(layer);
+    });
 
     // Regular stop dots
     line.stops.forEach((stop, idx) => {
       if (idx === targetStopIndex) return;
       L.circleMarker(stop.coords, {
-        radius: 4.5,
+        radius: 3.5,
         color: '#2563EB',
         weight: 2,
         fillColor: '#FFFFFF',
@@ -150,7 +170,10 @@ export function LiveSaltaMap({
       iconAnchor: [20, 20],
     });
 
-    if (!busMarkerRef.current) {
+    if (hideBus) {
+      busMarkerRef.current?.remove();
+      busMarkerRef.current = null;
+    } else if (!busMarkerRef.current) {
       busMarkerRef.current = L.marker(busState.coords, {
         icon: busIcon,
         zIndexOffset: 500,
@@ -164,7 +187,11 @@ export function LiveSaltaMap({
     const fitKey = `${line.id}-${targetStopIndex}-${recenterNonce}`;
     if (lastFitKeyRef.current !== fitKey) {
       lastFitKeyRef.current = fitKey;
-      const bounds = L.latLngBounds([busState.coords, targetStop.coords]);
+      const bounds = L.latLngBounds([
+        hideBus ? targetStop.coords : busState.coords,
+        targetStop.coords,
+        ...(busState.approachPath ?? []),
+      ]);
       map.fitBounds(bounds, {
         paddingTopLeft: interactive ? [70, 110] : [28, 24],
         paddingBottomRight: interactive ? [70, 56] : [48, 62],

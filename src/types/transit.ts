@@ -5,10 +5,16 @@ export interface BusStop {
   name: string;
   landmark: string;
   coords: LatLng;
+  /** Índice del nodo de la polilínea (line.path) donde está la parada */
+  pathIndex: number;
 }
 
 export interface BusLine {
   id: string;
+  /** Código interno de línea en Redbus/SAETA (ej. "100" para la 1B) */
+  codLinea: string;
+  /** Recorrido real completo de la línea */
+  path: LatLng[];
   code: string; // e.g. "1A", "3A", "5A", "TNS"
   corridorGroup: string; // e.g. "Corredor 1", "Corredor 2", "Troncales"
   corridorName: string; // e.g. "CORREDOR 1A · CENTRO"
@@ -44,6 +50,16 @@ export interface LiveBusState {
   delayMinutes: number;
   speedKmh: number;
   updatedAt: number;
+  /** 'live' = GPS real de SAETA; 'simulated' = estimación sin GPS */
+  source: 'live' | 'simulated';
+  /** Mensaje para el usuario cuando no hay GPS disponible */
+  notice?: string;
+  /** Tramo de recorrido real desde el colectivo hasta la parada del usuario */
+  approachPath?: LatLng[];
+  /** Otros colectivos de la misma línea en circulación */
+  otherBuses?: Array<{ unitNumber: string; coords: LatLng; heading: number }>;
+  /** Cantidad de colectivos de la línea con GPS activo */
+  busesOnline?: number;
 }
 
 export interface TransitAlert {
@@ -56,7 +72,7 @@ export interface TransitAlert {
   read: boolean;
 }
 
-export type DataSourceMode = 'simulation' | 'custom_api';
+export type DataSourceMode = 'redbus_live' | 'simulation' | 'custom_api';
 
 export interface TransitProviderConfig {
   mode: DataSourceMode;
@@ -66,6 +82,8 @@ export interface TransitProviderConfig {
 
 export interface TransitDataProvider {
   readonly name: string;
+  /** Cada cuánto conviene volver a consultar (ms) */
+  readonly pollIntervalMs: number;
   getLines(): BusLine[];
   getLiveBusState(
     lineId: string,

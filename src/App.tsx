@@ -18,7 +18,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { CORRIDOR_GROUPS, SALTA_LINES } from './data/saltaRoutes';
+import { CORRIDOR_GROUPS, NETWORK_SYNCED_AT, SALTA_LINES } from './data/saltaRoutes';
 import { createTransitProvider } from './services/transitProvider';
 import { LiveSaltaMap } from './components/LiveSaltaMap';
 import { StopPickerDialog } from './components/StopPickerDialog';
@@ -49,8 +49,8 @@ function loadPrefs(): StoredPrefs {
     SALTA_LINES.map((l) => [l.id, l.defaultStopIndex])
   );
   const fallback: StoredPrefs = {
-    dailyLineIds: ['saeta-1a', 'saeta-5a'],
-    selectedLineId: 'saeta-1a',
+    dailyLineIds: ['saeta-101', 'saeta-500'],
+    selectedLineId: 'saeta-101',
     stopByLine: defaultStops,
     walkingMinutes: 3,
     largeTextMode: false,
@@ -63,9 +63,10 @@ function loadPrefs(): StoredPrefs {
     const parsed = JSON.parse(raw) as Partial<StoredPrefs>;
     const validIds = new Set(SALTA_LINES.map((l) => l.id));
 
-    const dailyLineIds = Array.isArray(parsed.dailyLineIds)
+    const keptIds = Array.isArray(parsed.dailyLineIds)
       ? parsed.dailyLineIds.filter((id) => validIds.has(id)).slice(0, MAX_DAILY_LINES)
-      : fallback.dailyLineIds;
+      : [];
+    const dailyLineIds = keptIds.length > 0 ? keptIds : fallback.dailyLineIds;
 
     const safeDaily = dailyLineIds.length > 0 ? dailyLineIds : [SALTA_LINES[0].id];
     const selectedLineId =
@@ -112,9 +113,9 @@ export default function App() {
   const [corridorFilter, setCorridorFilter] = useState<string>('Todas');
   const [dailyNotice, setDailyNotice] = useState<string>('');
 
-  // Pluggable data provider config (simulation by default, ready for official API)
+  // Fuente de datos: GPS en vivo de SAETA (Redbus) por defecto
   const [providerConfig, setProviderConfig] = useState<TransitProviderConfig>({
-    mode: 'simulation',
+    mode: 'redbus_live',
     customApiUrl: '',
   });
   const [apiUrlDraft, setApiUrlDraft] = useState<string>('');
@@ -183,25 +184,29 @@ export default function App() {
 
   const lastAlertEtaRef = useRef<number | null>(null);
 
-  // Poll live provider every 2 seconds
+  // Consulta periódica al proveedor (GPS en vivo cada 10 s)
   useEffect(() => {
     let cancelled = false;
 
     const refresh = async () => {
-      const next = await provider.getLiveBusState(
-        currentLine.id,
-        targetStopIndex,
-        walkingMinutes,
-        new Date()
-      );
-      if (!cancelled) {
-        setBusState(next);
-        setSecondsSinceUpdate(0);
+      try {
+        const next = await provider.getLiveBusState(
+          currentLine.id,
+          targetStopIndex,
+          walkingMinutes,
+          new Date()
+        );
+        if (!cancelled) {
+          setBusState(next);
+          setSecondsSinceUpdate(0);
+        }
+      } catch {
+        // Mantiene el último estado conocido; reintenta en el próximo ciclo
       }
     };
 
     refresh();
-    const pollId = window.setInterval(refresh, 2000);
+    const pollId = window.setInterval(refresh, provider.pollIntervalMs);
     const tickId = window.setInterval(() => {
       setSecondsSinceUpdate((s) => s + 1);
     }, 1000);
@@ -215,7 +220,7 @@ export default function App() {
 
   // Trigger an automatic arrival alert when bus reaches 2 minutes away
   useEffect(() => {
-    if (!busState || !alertArmed) return;
+    if (!busState || !alertArmed || busState.source !== 'live') return;
 
     if (busState.etaMinutes <= 2 && lastAlertEtaRef.current !== busState.etaMinutes) {
       lastAlertEtaRef.current = busState.etaMinutes;
@@ -293,7 +298,9 @@ export default function App() {
         ? 'Te conviene salir ahora mismo.'
         : `Te conviene salir de casa a las ${formatClock(busState.leaveHomeTime)}.`;
 
-    const summary = `El colectivo ${currentLine.code} llega en ${busState.etaMinutes} ${
+    const estimatePrefix =
+      busState.source === 'live' ? '' : 'Ahora no hay GPS de este colectivo, el tiempo es estimado. ';
+    const summary = `${estimatePrefix}El colectivo ${currentLine.code} llega en ${busState.etaMinutes} ${
       busState.etaMinutes === 1 ? 'minuto' : 'minutos'
     } a tu parada de ${targetStop.name}. ${stopsText}. ${leaveText}`;
 
@@ -323,20 +330,28 @@ export default function App() {
   const unreadCount = alerts.filter((a) => !a.read).length;
 
   const trackPercent = useMemo(() => {
-    if (!busState || targetStopIndex === 0) return 75;
-    const ratio = Math.max(0, Math.min(1, busState.routeProgress / targetStopIndex));
+    if (!busState) return 75;
+    const ratio = 1 - Math.min(busState.stopsAway, 12) / 12;
     return Math.round(14 + ratio * 72);
-  }, [busState, targetStopIndex]);
+  }, [busState]);
 
-  const statusLabel =
-    busState?.status === 'arriving'
+  const isLive = busState?.source === 'live';
+  // En modo GPS sin colectivos disponibles no inventamos un tiempo de llegada
+  const noGps = !isLive && providerConfig.mode !== 'simulation';
+
+  const statusLabel = !isLive
+    ? noGps
+      ? 'Sin GPS'
+      : 'Demostración'
+    : busState?.status === 'arriving'
       ? 'Llegando ahora'
       : busState?.status === 'delayed'
         ? `Demorado +${busState.delayMinutes} min`
-        : 'En horario';
+        : 'GPS en vivo';
 
-  const statusDotClass =
-    busState?.status === 'arriving'
+  const statusDotClass = !isLive
+    ? 'delayed'
+    : busState?.status === 'arriving'
       ? 'arriving'
       : busState?.status === 'delayed'
         ? 'delayed'
@@ -367,11 +382,11 @@ export default function App() {
     if (trimmed) {
       setProviderConfig({ mode: 'custom_api', customApiUrl: trimmed });
       setApiSavedMessage(
-        'Endpoint guardado. Si falla, volverá automáticamente al modo simulación.'
+        'Endpoint guardado. Si falla, se mostrará un tiempo estimado.'
       );
     } else {
-      setProviderConfig({ mode: 'simulation', customApiUrl: '' });
-      setApiSavedMessage('Modo simulación en vivo activado.');
+      setProviderConfig({ mode: 'redbus_live', customApiUrl: '' });
+      setApiSavedMessage('GPS en vivo de SAETA activado.');
     }
   };
 
@@ -442,6 +457,13 @@ export default function App() {
               </button>
             </header>
 
+            {!isLive && busState.notice && (
+              <div className="no-gps-banner" role="status">
+                <Radio size={16} />
+                <span>{busState.notice}</span>
+              </div>
+            )}
+
             {/* Hero Yellow ETA Card */}
             <section
               className="hero-eta-card"
@@ -450,7 +472,8 @@ export default function App() {
             >
               <div className="hero-card-top">
                 <span className="corridor-label">
-                  {currentLine.corridorName} · COCHE {busState.unitNumber}
+                  {currentLine.corridorName}
+                  {isLive ? ` · COCHE ${busState.unitNumber}` : ''}
                 </span>
                 <span className="status-pill-dark">
                   <span className={`status-dot ${statusDotClass}`} />
@@ -459,15 +482,22 @@ export default function App() {
               </div>
 
               <div className="eta-headline">
-                <span className="eta-big-number">{busState.etaMinutes} min</span>
-                <span className="eta-unit-word">para llegar</span>
+                <span className="eta-big-number">
+                  {noGps ? 'Sin GPS' : `${isLive ? '' : '~'}${busState.etaMinutes} min`}
+                </span>
+                <span className="eta-unit-word">
+                  {noGps ? 'por ahora' : isLive ? 'para llegar' : 'estimado'}
+                </span>
               </div>
 
               <p className="eta-subtitle">
-                Llega {formatClock(busState.arrivalTime)} en {targetStop.name}
+                {noGps
+                  ? `Tu parada: ${targetStop.name}. Actualizamos solos cada 10 seg.`
+                  : `Llega ${formatClock(busState.arrivalTime)} en ${targetStop.name}`}
               </p>
 
               {/* Visual Stop Timeline Track */}
+              {!noGps && (
               <div className="stop-track-wrap" aria-hidden="true">
                 <div className="stop-track-line">
                   <div className="stop-track-rail" />
@@ -499,6 +529,7 @@ export default function App() {
                   <span>Tu parada</span>
                 </div>
               </div>
+              )}
             </section>
 
             {/* Dark "Leave home by" Banner */}
@@ -508,12 +539,17 @@ export default function App() {
               </div>
               <div>
                 <p className="leave-title">
-                  {busState.etaMinutes <= walkingMinutes
+                  {noGps
+                    ? 'Esperá el próximo dato de GPS'
+                    : busState.etaMinutes <= walkingMinutes
                     ? 'Salí de casa ahora'
                     : `Salí de casa a las ${formatClock(busState.leaveHomeTime)}`}
                 </p>
                 <p className="leave-subtitle">
-                  {walkingMinutes} min caminando a tu parada · Salta, 24°C
+                  {walkingMinutes} min caminando a tu parada
+                  {isLive && busState.busesOnline
+                    ? ` · ${busState.busesOnline} coches con GPS`
+                    : ''}
                 </p>
               </div>
             </section>
@@ -599,7 +635,8 @@ export default function App() {
               <div className="map-route-pill">
                 <Bus size={16} strokeWidth={2.5} />
                 <span>
-                  Línea {currentLine.code} · Coche {busState.unitNumber}
+                  Línea {currentLine.code}
+                  {isLive ? ` · Coche ${busState.unitNumber}` : ' · sin GPS'}
                 </span>
               </div>
 
@@ -614,7 +651,9 @@ export default function App() {
             </div>
 
             <div className="updated-badge" aria-live="off">
-              Actualizado hace {secondsSinceUpdate} seg
+              {isLive
+                ? `GPS SAETA · actualizado hace ${secondsSinceUpdate} seg`
+                : busState.notice ?? 'Sin GPS: tiempo estimado'}
             </div>
 
             <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
@@ -639,7 +678,9 @@ export default function App() {
             <section className="map-bottom-sheet" aria-live="polite">
               <div className="sheet-top-row">
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
-                  <span className="sheet-eta-num">{busState.etaMinutes} min</span>
+                  <span className="sheet-eta-num">
+                    {noGps ? 'Sin GPS' : `${isLive ? '' : '~'}${busState.etaMinutes} min`}
+                  </span>
                   <span style={{ fontWeight: 700, color: 'var(--ink-secondary)' }}>
                     para llegar
                   </span>
@@ -655,6 +696,12 @@ export default function App() {
                 </span>
               </div>
 
+              {noGps ? (
+                <div style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', fontWeight: 600 }}>
+                  {busState.notice} · {targetStop.name}
+                </div>
+              ) : (
+              <>
               <div style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', fontWeight: 600 }}>
                 Llega {formatClock(busState.arrivalTime)} ·{' '}
                 {busState.stopsAway <= 1
@@ -683,6 +730,8 @@ export default function App() {
                   </p>
                 </div>
               </div>
+              </>
+              )}
             </section>
           </main>
         )}
@@ -938,7 +987,7 @@ export default function App() {
 
               {filteredLines.length === 0 && (
                 <div className="card-panel" style={{ textAlign: 'center', color: 'var(--ink-secondary)' }}>
-                  No encontramos líneas para "{lineSearch}". Probá con el número (ej. 2C, 6A, TNS).
+                  No encontramos líneas para "{lineSearch}". Probá con el número (ej. 2C, 6A) o una calle.
                 </div>
               )}
             </section>
@@ -957,15 +1006,42 @@ export default function App() {
                     color: 'var(--ink-secondary)',
                   }}
                 >
-                  SAETA no publica una API GPS abierta actualmente, por lo que esta
-                  app usa simulación realista sobre calles reales de Salta. Si obtenés
-                  un endpoint oficial o GTFS-RT, conectalo acá:
+                  Las posiciones de los colectivos vienen del GPS de SAETA publicado
+                  en el mapa de buses de Redbus Salta (salta.miredbus.com.ar) y se
+                  actualizan cada 10 segundos. Recorridos y paradas oficiales
+                  actualizados al {new Date(NETWORK_SYNCED_AT).toLocaleDateString('es-AR')}.
+                  Si no hay colectivos con GPS, se muestra un tiempo estimado.
                 </p>
+              </div>
+
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className={`filter-chip ${providerConfig.mode === 'redbus_live' ? 'active' : ''}`}
+                  aria-pressed={providerConfig.mode === 'redbus_live'}
+                  onClick={() => {
+                    setProviderConfig({ mode: 'redbus_live', customApiUrl: '' });
+                    setApiSavedMessage('GPS en vivo de SAETA activado.');
+                  }}
+                >
+                  GPS en vivo
+                </button>
+                <button
+                  type="button"
+                  className={`filter-chip ${providerConfig.mode === 'simulation' ? 'active' : ''}`}
+                  aria-pressed={providerConfig.mode === 'simulation'}
+                  onClick={() => {
+                    setProviderConfig({ mode: 'simulation', customApiUrl: '' });
+                    setApiSavedMessage('Modo demostración (sin GPS) activado.');
+                  }}
+                >
+                  Demostración
+                </button>
               </div>
 
               <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                 <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>
-                  URL de API oficial / Proxy GTFS-RT (opcional)
+                  Otra API propia (opcional, avanzado)
                 </span>
                 <input
                   type="url"
