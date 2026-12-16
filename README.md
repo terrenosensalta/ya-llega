@@ -1,32 +1,17 @@
-# React + TypeScript + Vite
+# SAETA Fácil · Salta
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Webapp y aplicación Android accesible para consultar las 36 líneas de SAETA (Salta), con preprogramación de **1 a 3 líneas de uso diario**, mapa en vivo de Salta y lectura en voz alta.
 
-Currently, two official plugins are available:
+## Probar ya mismo en el celular (PWA)
+1. Ejecutá `npm run dev -- --host 0.0.0.0` en la PC.
+2. En el celular (conectado al mismo Wi-Fi), abrí en Chrome la dirección `http://<IP-DE-TU-PC>:5173/`.
+3. Tocá el menú `⋮` → **Agregar a la pantalla principal** (o **Instalar aplicación**).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Generar y descargar la APK gratis con GitHub Actions
+1. Iniciá sesión en GitHub CLI y subí este repositorio:
+   ```powershell
+   gh auth login
+   gh repo create saeta-facil --private --source=. --push
+   ```
+2. Entrá a tu repositorio en GitHub → pestaña **Actions** → workflow **Build Android APK**.
+3. Al finalizar (~2 minutos), descargá el archivo **`saeta-facil-debug-apk`** (`app-debug.apk`) y pasalo al celular Android para instalarlo.
