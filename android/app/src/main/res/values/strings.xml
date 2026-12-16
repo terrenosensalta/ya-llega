@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">SAETA Facil</string>
-    <string name="title_activity_main">SAETA Facil</string>
+    <string name="app_name">Ya Llega!</string>
+    <string name="title_activity_main">Ya Llega!</string>
     <string name="package_name">ar.salta.saetafacil</string>
     <string name="custom_url_scheme">ar.salta.saetafacil</string>
 </resources>

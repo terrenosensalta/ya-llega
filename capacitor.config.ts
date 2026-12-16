@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'ar.salta.saetafacil',
-  appName: 'SAETA Facil',
+  appName: 'Ya Llega!',
   webDir: 'dist',
   android: {
     allowMixedContent: false,

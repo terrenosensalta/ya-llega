@@ -670,7 +670,7 @@ export default function App() {
                 </div>
                 <div style={{ flex: 1 }}>
                   <div className="floating-alert-header">
-                    <span>SAETA FÁCIL</span>
+                    <span>YA LLEGA!</span>
                     <span>ahora</span>
                   </div>
                   <p className="floating-alert-title">
