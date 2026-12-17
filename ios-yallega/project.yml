@@ -1,0 +1,26 @@
+name: YaLlega
+options:
+  bundleIdPrefix: ar.salta
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+targets:
+  YaLlega:
+    type: application
+    platform: iOS
+    sources:
+      - YaLlega
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ar.salta.yallega
+        PRODUCT_NAME: YaLlega
+        INFOPLIST_FILE: YaLlega/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""

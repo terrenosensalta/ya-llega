@@ -1,0 +1,65 @@
+name: Build iOS IPA (Ya llega)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios-yallega/**"
+      - ".github/workflows/build-ipa.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Generar el proyecto de Xcode
+        working-directory: ios-yallega
+        run: xcodegen generate
+
+      - name: Compilar sin firmar
+        working-directory: ios-yallega
+        run: |
+          xcodebuild -version
+          xcodebuild \
+            -project YaLlega.xcodeproj \
+            -scheme YaLlega \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Empaquetar la IPA
+        working-directory: ios-yallega
+        run: |
+          APP=build/Build/Products/Release-iphoneos/YaLlega.app
+          test -d "$APP"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry YaLlega-sin-firmar.ipa Payload
+          ls -la YaLlega-sin-firmar.ipa
+
+      - name: Subir la IPA como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: ya-llega-ipa
+          path: ios-yallega/YaLlega-sin-firmar.ipa
+
+      - name: Publicar la IPA como descarga
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-${{ github.run_number }}
+          name: Ya llega iOS ${{ github.run_number }}
+          prerelease: true
+          body: |
+            IPA **sin firmar** de Ya llega para iPhone.
+            Para instalarla hay que firmarla en el momento con Sideloadly o AltStore (Apple ID gratis, dura 7 días) o instalarla con TrollStore.
+          files: ios-yallega/YaLlega-sin-firmar.ipa
