@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Check, Copy, CreditCard, ExternalLink, MapPin, Plus, Trash2 } from 'lucide-react';
+import { Browser } from '@capacitor/browser';
+import { Capacitor } from '@capacitor/core';
 
 const REDBUS_BASE = 'https://salta.miredbus.com.ar';
 const REDBUS_CARDS_URL = `${REDBUS_BASE}/#/tarjetas`;
@@ -50,7 +52,16 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-function openExternal(url: string) {
+/**
+ * En Android (app nativa) abre la web dentro de la app, en una pestaña del
+ * navegador integrado con la barra de Ya Llega. En la web común abre una
+ * pestaña nueva del navegador.
+ */
+async function openRedBus(url: string) {
+  if (Capacitor.isNativePlatform()) {
+    await Browser.open({ url, presentationStyle: 'popover', toolbarColor: '#ffc928' });
+    return;
+  }
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
@@ -102,7 +113,7 @@ export function CardBalancePanel() {
       setCopiedId(card.id);
       window.setTimeout(() => setCopiedId((id) => (id === card.id ? null : id)), 2500);
     }
-    openExternal(REDBUS_CARDS_URL);
+    await openRedBus(REDBUS_CARDS_URL);
   };
 
   const handleRemove = (card: SavedCard) => {
@@ -245,14 +256,14 @@ export function CardBalancePanel() {
         <button
           type="button"
           className="primary-btn"
-          onClick={() => openExternal(REDBUS_CARDS_URL)}
+          onClick={() => openRedBus(REDBUS_CARDS_URL)}
         >
           <ExternalLink size={18} style={{ verticalAlign: '-3px' }} /> Abrir Red Bus Salta
         </button>
         <button
           type="button"
           className="secondary-btn"
-          onClick={() => openExternal(REDBUS_SALES_POINTS_URL)}
+          onClick={() => openRedBus(REDBUS_SALES_POINTS_URL)}
         >
           <MapPin size={18} style={{ verticalAlign: '-3px' }} /> Puntos de carga cercanos
         </button>
