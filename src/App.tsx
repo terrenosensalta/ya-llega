@@ -19,6 +19,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { App as CapacitorApp } from '@capacitor/app';
 import { CORRIDOR_GROUPS, SALTA_LINES } from './data/saltaRoutes';
 import { createTransitProvider } from './services/transitProvider';
 import { LiveSaltaMap } from './components/LiveSaltaMap';
@@ -250,6 +251,40 @@ export default function App() {
       lastAlertEtaRef.current = null;
     }
   }, [busState, alertArmed, currentLine.code, targetStop.name, voiceAlertsEnabled]);
+
+  // Handle deep links from shared URLs
+  useEffect(() => {
+    const handleDeepLink = (data: any) => {
+      const url = data?.url;
+      if (!url) return;
+
+      try {
+        const urlObj = new URL(url);
+        const path = urlObj.pathname;
+        const lineId = urlObj.searchParams.get('line');
+
+        if (path === '/line' && lineId) {
+          const line = SALTA_LINES.find((l) => l.id === lineId);
+          if (line) {
+            setSelectedLineId(lineId);
+            setActiveTab('home');
+          }
+        } else if (path === '/alerts') {
+          setActiveTab('alerts');
+        } else if (path === '/balance') {
+          setActiveTab('balance');
+        }
+      } catch {
+        // Invalid URL, ignore
+      }
+    };
+
+    CapacitorApp.addListener('appUrlOpen', handleDeepLink);
+
+    return () => {
+      CapacitorApp.removeAllListeners();
+    };
+  }, []);
 
   const handleToggleDailyLine = (lineId: string) => {
     setDailyNotice('');
