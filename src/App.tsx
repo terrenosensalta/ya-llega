@@ -6,6 +6,7 @@ import {
   BellRing,
   Bus,
   Clock,
+  CreditCard,
   Home,
   MapPin,
   Navigation,
@@ -22,6 +23,7 @@ import { CORRIDOR_GROUPS, SALTA_LINES } from './data/saltaRoutes';
 import { createTransitProvider } from './services/transitProvider';
 import { LiveSaltaMap } from './components/LiveSaltaMap';
 import { StopPickerDialog } from './components/StopPickerDialog';
+import { CardBalancePanel } from './components/CardBalancePanel';
 import { formatClock, speakArrivalSummary, stopSpeaking } from './utils/speech';
 import type {
   LiveBusState,
@@ -29,7 +31,7 @@ import type {
   TransitProviderConfig,
 } from './types/transit';
 
-type TabId = 'home' | 'map' | 'alerts' | 'lines';
+type TabId = 'home' | 'map' | 'alerts' | 'lines' | 'balance';
 
 const WALKING_OPTIONS = [2, 3, 5, 8];
 const MAX_DAILY_LINES = 3;
@@ -993,6 +995,9 @@ export default function App() {
           </main>
         )}
 
+        {/* ================= CARD BALANCE TAB ================= */}
+        {activeTab === 'balance' && <CardBalancePanel />}
+
         {/* ================= BOTTOM TAB NAVIGATION ================= */}
         <nav className="bottom-nav" aria-label="Navegación principal">
           <button
@@ -1043,6 +1048,15 @@ export default function App() {
               strokeWidth={activeTab === 'lines' ? 2.6 : 2}
             />
             <span>Líneas</span>
+          </button>
+
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === 'balance' ? 'active' : ''}`}
+            onClick={() => setActiveTab('balance')}
+          >
+            <CreditCard size={22} strokeWidth={activeTab === 'balance' ? 2.6 : 2} />
+            <span>Saldo</span>
           </button>
         </nav>
 
