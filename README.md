@@ -1,4 +1,4 @@
-# SAETA Fácil · Salta
+# Ya Llega! · Salta
 
 Webapp y aplicación Android accesible para consultar las 36 líneas de SAETA (Salta), con preprogramación de **1 a 3 líneas de uso diario**, mapa en vivo de Salta y lectura en voz alta.
 
@@ -11,7 +11,7 @@ Webapp y aplicación Android accesible para consultar las 36 líneas de SAETA (S
 1. Iniciá sesión en GitHub CLI y subí este repositorio:
    ```powershell
    gh auth login
-   gh repo create saeta-facil --private --source=. --push
+   gh repo create ya-llega --private --source=. --push
    ```
 2. Entrá a tu repositorio en GitHub → pestaña **Actions** → workflow **Build Android APK**.
-3. Al finalizar (~2 minutos), descargá el archivo **`saeta-facil-debug-apk`** (`app-debug.apk`) y pasalo al celular Android para instalarlo.
+3. Al finalizar (~2 minutos), descargá el archivo **`ya-llega-debug-apk`** (`app-debug.apk`) y pasalo al celular Android para instalarlo.
