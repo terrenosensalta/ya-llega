@@ -1,23 +1,34 @@
 {
   "name": "saeta-v2",
   "version": "2.0.0",
-  "description": "SAETA v2 - App para ver en tiempo real dónde vienen los colectivos en Salta",
   "type": "module",
+  "description": "SAETA v2 - App para ver en tiempo real dónde vienen los colectivos en Salta",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc && vite build",
     "preview": "vite preview",
     "cap-add-android": "npx cap add android",
+    "cap-sync": "npx cap sync",
     "cap-build": "npx cap build android",
     "cap-open": "npx cap open android",
-    "cap-sync": "npx cap sync",
-    "apk": "npm run build && npx cap sync android && npx cap build android"
+    "apk": "npm run build && npm run cap-sync && npm run cap-build"
   },
-  "dependencies": {},
-  "devDependencies": {
-    "@capacitor/android": "^9.2.0",
-    "@capacitor/cli": "^9.2.0",
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "leaflet": "^1.9.4",
     "@capacitor/core": "^9.2.0",
-    "vite": "^8.4.3"
+    "@capacitor/android": "^9.2.0",
+    "lucide-react": "^1.93.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.3",
+    "@capacitor/cli": "^9.2.0"
   }
 }
