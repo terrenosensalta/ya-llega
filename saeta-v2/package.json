@@ -1,0 +1,23 @@
+{
+  "name": "saeta-v2",
+  "version": "2.0.0",
+  "description": "SAETA v2 - App para ver en tiempo real dónde vienen los colectivos en Salta",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "cap-add-android": "npx cap add android",
+    "cap-build": "npx cap build android",
+    "cap-open": "npx cap open android",
+    "cap-sync": "npx cap sync",
+    "apk": "npm run build && npx cap sync android && npx cap build android"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "vite": "^8.4.3"
+  }
+}

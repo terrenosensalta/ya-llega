@@ -1,0 +1,12 @@
+{
+  "appId": "ar.saeta.app",
+  "appName": "SAETA Ya Llega",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {},
+  "android": {
+    "allowMixedContent": true
+  }
+}

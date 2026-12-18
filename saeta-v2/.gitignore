@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.apk
+*.aab
+.DS_Store
+.env
+.env.local
+*.log
+android/
+build/
